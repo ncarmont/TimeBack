@@ -2,14 +2,27 @@
 // Hides feed posts on the LinkedIn feed page.
 // LinkedIn uses hashed/obfuscated class names, so we rely on
 // structural markers: the "Feed post" h2 and data-view-name attributes.
+// Counters are sent to the service worker; this script never writes storage.
+
+(() => {
+'use strict';
+
+if (globalThis.__timebackLinkedInLoaded) return;
+globalThis.__timebackLinkedInLoaded = true;
 
 let settings = {
   enabled: true,
   blockFeedPosts: true,
 };
 
-let counts = { posts: 0 };
+let pendingPosts = 0;
+let countTimer = null;
 let lastPath = location.pathname;
+
+function normalize(raw) {
+  const s = raw && typeof raw === 'object' ? raw : {};
+  return { enabled: s.enabled !== false, blockFeedPosts: s.blockFeedPosts !== false };
+}
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -17,8 +30,16 @@ function isFeedPage() {
   return location.pathname === '/feed' || location.pathname.startsWith('/feed/');
 }
 
-function saveStats() {
-  try { chrome.storage.local.set({ liCounts: counts }); } catch (_) {}
+function flushStats() {
+  countTimer = null;
+  const delta = pendingPosts;
+  pendingPosts = 0;
+  if (delta > 0) chrome.runtime.sendMessage({ type: 'timeback:count', metric: 'posts', delta }).catch(() => {});
+}
+
+function saveStats(n) {
+  pendingPosts += n;
+  if (!countTimer) countTimer = setTimeout(flushStats, 2000);
 }
 
 // ─── Post Hiding ──────────────────────────────────────────────────────────────
@@ -91,10 +112,7 @@ function hideFeedPosts() {
     }
   });
 
-  if (n > 0) {
-    counts.posts += n;
-    saveStats();
-  }
+  if (n > 0) saveStats(n);
 }
 
 function showFeedPosts() {
@@ -106,34 +124,19 @@ function showFeedPosts() {
 
 // ─── Init ─────────────────────────────────────────────────────────────────────
 
-try {
-  chrome.storage.sync.get('liSettings', (result) => {
-    if (result.liSettings) settings = { ...settings, ...result.liSettings };
-    hideFeedPosts();
-  });
-  chrome.storage.local.get('liCounts', (result) => {
-    if (result.liCounts) counts = { ...counts, ...result.liCounts };
-  });
-} catch (_) {}
+chrome.storage.sync.get('liSettings')
+  .then(({ liSettings }) => { settings = normalize(liSettings); hideFeedPosts(); })
+  .catch(() => hideFeedPosts());
 
-// ─── Message Listener ─────────────────────────────────────────────────────────
+// Live settings updates from the popup.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'sync' || !changes.liSettings) return;
+  settings = normalize(changes.liSettings.newValue);
+  if (!settings.enabled || !settings.blockFeedPosts) showFeedPosts();
+  else hideFeedPosts();
+});
 
-try {
-  chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-    if (msg.type === 'LI_SETTINGS_UPDATED') {
-      settings = msg.settings;
-      if (!settings.enabled || !settings.blockFeedPosts) showFeedPosts();
-      else hideFeedPosts();
-      sendResponse({ ok: true });
-    }
-    if (msg.type === 'LI_GET_STATS') sendResponse({ counts });
-    if (msg.type === 'LI_RESET_STATS') {
-      counts = { posts: 0 };
-      saveStats();
-      sendResponse({ ok: true });
-    }
-  });
-} catch (_) {}
+window.addEventListener('pagehide', flushStats);
 
 // ─── MutationObserver ─────────────────────────────────────────────────────────
 
@@ -160,4 +163,5 @@ const mo = new MutationObserver(() => {
   else document.addEventListener('DOMContentLoaded', () => {
     mo.observe(document.documentElement, { childList: true, subtree: true });
   });
+})();
 })();

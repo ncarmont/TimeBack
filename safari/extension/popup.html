@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta name="color-scheme" content="light dark">
+  <title>TimeBack</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <main class="app">
+    <header class="header">
+      <img src="icons/icon64.png" alt="" class="logo" width="40" height="40">
+      <div>
+        <h1>TimeBack</h1>
+        <p class="tagline">Shorts &amp; Reels, gone. Everything else stays.</p>
+      </div>
+    </header>
+
+    <section class="toggles" aria-label="Blockers">
+      <label class="row">
+        <span class="row-text">
+          <span class="row-title">YouTube Shorts</span>
+          <span class="row-sub">Shelves, tabs, search results &amp; the Shorts player</span>
+        </span>
+        <input type="checkbox" class="switch" id="toggle-shorts" checked>
+      </label>
+      <label class="row">
+        <span class="row-text">
+          <span class="row-title">Instagram Reels</span>
+          <span class="row-sub">Reels tab, feed reels, Explore &amp; profile reels</span>
+        </span>
+        <input type="checkbox" class="switch" id="toggle-reels" checked>
+      </label>
+    </section>
+
+    <section class="stats" aria-label="Blocked so far">
+      <div class="stat">
+        <span class="stat-value" id="shorts-count">0</span>
+        <span class="stat-label">Shorts blocked</span>
+      </div>
+      <div class="stat">
+        <span class="stat-value" id="reels-count">0</span>
+        <span class="stat-label">Reels blocked</span>
+      </div>
+    </section>
+
+    <p class="hint">
+      Still seeing Shorts or Reels? Open Safari’s page menu, tap <strong>TimeBack</strong>,
+      and allow it on <strong>youtube.com</strong> and <strong>instagram.com</strong>.
+    </p>
+
+    <button type="button" class="reset" id="reset">Reset counters</button>
+  </main>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -30,8 +30,11 @@ pnpm-debug.log*
 
 # Test and coverage output
 coverage/
+test-results/
+playwright-report/
 
 # Extension packages and release builds
+safari/xcode/
 dist/
 build/
 release/

@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master, 'claude/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests (Chrome + Safari code in Chromium)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run check
+      - run: npm test
+      - run: npm run package:chrome
+      - uses: actions/upload-artifact@v4
+        with:
+          name: timeback-chrome-web-store-zip
+          path: dist/*.zip
+          if-no-files-found: error
+
+  safari:
+    name: Safari app builds (iOS + macOS, unsigned)
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: xcodebuild -version
+      - name: Generate the Xcode project
+        run: bash safari/build-xcode-project.sh
+      - name: Build the iPhone/iPad app for the simulator
+        run: |
+          PROJECT="$(find safari/xcode -maxdepth 3 -name TimeBack.xcodeproj | head -1)"
+          xcodebuild -project "$PROJECT" -scheme "TimeBack (iOS)" -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+          exit "${PIPESTATUS[0]}"
+      - name: Build the Mac app
+        run: |
+          PROJECT="$(find safari/xcode -maxdepth 3 -name TimeBack.xcodeproj | head -1)"
+          xcodebuild -project "$PROJECT" -scheme "TimeBack (macOS)" -configuration Debug \
+            -destination 'generic/platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO build | tail -40
+          exit "${PIPESTATUS[0]}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: timeback-safari-xcode-project
+          path: safari/xcode
+          if-no-files-found: error

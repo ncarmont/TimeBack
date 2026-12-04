@@ -1,17 +1,17 @@
 // gmail.js — runs on Gmail, auto-unsubscribes on the #sub page
 // Selectors derived from the real Gmail subscription management DOM.
+// This script never touches extension storage: status and results are sent to
+// the service worker, which validates them before saving.
 
 (() => {
   'use strict';
 
+  if (globalThis.__timebackGmailLoaded) return;
+  globalThis.__timebackGmailLoaded = true;
+
   let isProcessing = false;
   let isPaused = false;
   let overlay = null;
-  let aiSessionInitialized = false;
-
-  const AI_SESSION_CAP = 3;
-  const AI_DAY_CAP = 3;
-  const AI_MODEL = 'openai/gpt-4.1-mini';
 
   function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 
@@ -27,42 +27,6 @@
     if (value >= 24) return `${(value / 24).toFixed(1)} days`;
     if (value >= 1) return `${value.toFixed(1)} hrs`;
     return `${Math.round(value * 60)} min`;
-  }
-
-  function dayKey() {
-    const now = new Date();
-    const month = String(now.getMonth() + 1).padStart(2, '0');
-    const day = String(now.getDate()).padStart(2, '0');
-    return `${now.getFullYear()}-${month}-${day}`;
-  }
-
-  async function ensureAiSession() {
-    if (aiSessionInitialized) return;
-
-    const currentDay = dayKey();
-    const nextUsage = await new Promise(resolve => {
-      chrome.storage.local.get(['timebackAiUsage'], (result) => {
-        const usage = result.timebackAiUsage || {};
-        const sameDay = usage.dayKey === currentDay;
-        resolve({
-          dayKey: currentDay,
-          daySpent: sameDay ? Number(usage.daySpent || 0) : 0,
-          callsToday: sameDay ? Number(usage.callsToday || 0) : 0,
-          sessionId: `tb-${Date.now()}`,
-          sessionSpent: 0,
-          sessionCalls: 0,
-          lastModel: usage.lastModel || AI_MODEL,
-          lastCost: 0,
-          sessionCap: AI_SESSION_CAP,
-          dayCap: AI_DAY_CAP,
-        });
-      });
-    });
-
-    await new Promise(resolve => {
-      chrome.storage.local.set({ timebackAiUsage: nextUsage }, resolve);
-    });
-    aiSessionInitialized = true;
   }
 
   function reportStatus(extra = {}) {
@@ -346,46 +310,53 @@
     document.head.appendChild(s);
   }
 
+  // Small DOM builder: the overlay is created without innerHTML.
+  function el(tag, attrs = {}, children = []) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(attrs)) {
+      if (key === 'text') node.textContent = value;
+      else node.setAttribute(key, value);
+    }
+    for (const child of children) node.appendChild(child);
+    return node;
+  }
+
   function createOverlay() {
     if (overlay) return;
     injectStyles();
-    overlay = document.createElement('div');
-    overlay.id = 'timeback-overlay';
-    overlay.innerHTML = `
-      <div class="tb-header">
-        <h2>TimeBack</h2>
-        <button class="tb-close" id="tb-close">&times;</button>
-      </div>
-      <div class="tb-body">
-        <div class="tb-scan" id="tb-scan">
-          <div class="tb-spinner"></div>
-          <span class="tb-scan-text">Scanning subscriptions...</span>
-        </div>
-        <div class="tb-prog" id="tb-prog">
-          <div class="tb-prog-status" id="tb-prog-status">Starting...</div>
-          <div class="tb-prog-track"><div class="tb-prog-bar" id="tb-prog-bar"></div></div>
-          <div class="tb-prog-count" id="tb-prog-count">0 / 0</div>
-          <div class="tb-paused-banner" id="tb-paused-banner">⏸ Paused</div>
-          <button class="tb-pause-btn" id="tb-pause-btn">Pause</button>
-        </div>
-        <div class="tb-retry" id="tb-retry">
-          <div class="tb-retry-text">Gmail is still loading. Click retry once the subscription list is visible.</div>
-          <button class="tb-retry-btn" id="tb-retry-btn">Retry</button>
-        </div>
-        <div class="tb-done" id="tb-done">
-          <div class="tb-done-big" id="tb-done-num">0</div>
-          <div class="tb-done-label" id="tb-done-label">subscriptions removed</div>
-          <div class="tb-time-card">
-            <div class="tb-time-big" id="tb-time-big">0 hrs</div>
-            <div class="tb-time-sub">estimated time saved per year</div>
-            <div class="tb-time-row">
-              <div><div class="n" id="tb-tw">0</div><div class="l">per week</div></div>
-              <div><div class="n" id="tb-tm">0</div><div class="l">per month</div></div>
-              <div><div class="n" id="tb-ty">0</div><div class="l">per year</div></div>
-            </div>
-          </div>
-        </div>
-      </div>`;
+    const statCell = (id, label) => el('div', {}, [el('div', { class: 'n', id, text: '0' }), el('div', { class: 'l', text: label })]);
+    overlay = el('div', { id: 'timeback-overlay', role: 'status', 'aria-live': 'polite' }, [
+      el('div', { class: 'tb-header' }, [
+        el('h2', { text: 'TimeBack' }),
+        el('button', { class: 'tb-close', id: 'tb-close', type: 'button', 'aria-label': 'Close', text: '×' }),
+      ]),
+      el('div', { class: 'tb-body' }, [
+        el('div', { class: 'tb-scan', id: 'tb-scan' }, [
+          el('div', { class: 'tb-spinner' }),
+          el('span', { class: 'tb-scan-text', text: 'Scanning subscriptions...' }),
+        ]),
+        el('div', { class: 'tb-prog', id: 'tb-prog' }, [
+          el('div', { class: 'tb-prog-status', id: 'tb-prog-status', text: 'Starting...' }),
+          el('div', { class: 'tb-prog-track' }, [el('div', { class: 'tb-prog-bar', id: 'tb-prog-bar' })]),
+          el('div', { class: 'tb-prog-count', id: 'tb-prog-count', text: '0 / 0' }),
+          el('div', { class: 'tb-paused-banner', id: 'tb-paused-banner', text: '⏸ Paused' }),
+          el('button', { class: 'tb-pause-btn', id: 'tb-pause-btn', type: 'button', text: 'Pause' }),
+        ]),
+        el('div', { class: 'tb-retry', id: 'tb-retry' }, [
+          el('div', { class: 'tb-retry-text', text: 'Gmail is still loading. Click retry once the subscription list is visible.' }),
+          el('button', { class: 'tb-retry-btn', id: 'tb-retry-btn', type: 'button', text: 'Retry' }),
+        ]),
+        el('div', { class: 'tb-done', id: 'tb-done' }, [
+          el('div', { class: 'tb-done-big', id: 'tb-done-num', text: '0' }),
+          el('div', { class: 'tb-done-label', id: 'tb-done-label', text: 'subscriptions removed' }),
+          el('div', { class: 'tb-time-card' }, [
+            el('div', { class: 'tb-time-big', id: 'tb-time-big', text: '0 hrs' }),
+            el('div', { class: 'tb-time-sub', text: 'estimated time saved per year' }),
+            el('div', { class: 'tb-time-row' }, [statCell('tb-tw', 'per week'), statCell('tb-tm', 'per month'), statCell('tb-ty', 'per year')]),
+          ]),
+        ]),
+      ]),
+    ]);
     document.body.appendChild(overlay);
     overlay.querySelector('#tb-close').addEventListener('click', () => {
       overlay.style.opacity = '0';
@@ -479,13 +450,10 @@
       overlay.querySelector('#tb-ty').textContent = formatHoursImpact(hy);
       overlay.querySelector('#tb-time-big').textContent = formatMinutesImpact(mw * 52);
 
-      chrome.storage.local.set({
-        timebackResults: {
-          completed: n, total: d.total, failed: d.failed,
-          minPerWeek: mw, hrsPerYear: hy,
-          date: new Date().toISOString(),
-        },
-      });
+      chrome.runtime.sendMessage({
+        action: 'gmailResults',
+        results: { completed: n, total: d.total, failed: d.failed },
+      }).catch(() => {});
     }
   }
 
@@ -494,7 +462,8 @@
   async function run() {
     if (!isSubPage() || isProcessing) return;
 
-    await ensureAiSession();
+    // Starts a fresh AI spend session in the service worker.
+    await chrome.runtime.sendMessage({ action: 'gmailRunStarted' }).catch(() => {});
 
     // Show overlay immediately so user sees activity
     createOverlay();
@@ -511,7 +480,6 @@
     const total = countTotalEntries();
     if (total === 0) {
       updateOverlay('done', { completed: 0, total: 0, failed: [] });
-      aiSessionInitialized = false;
       return;
     }
 
@@ -520,7 +488,6 @@
 
     const result = await processAll(total);
     updateOverlay('done', result);
-    aiSessionInitialized = false;
   }
 
   // ── Listeners ─────────────────────────────────────────────────────────────

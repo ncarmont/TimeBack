@@ -1,6 +1,10 @@
 /* ── Reset ──────────────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+[hidden] { display: none !important; }
+
+:focus-visible { outline: 2px solid #8b9cf7; outline-offset: 2px; }
+
 body {
   width: 370px;
   background: #08081a;
@@ -223,6 +227,7 @@ body {
 .pill-dot.yt    { background: #ff4444; box-shadow: 0 0 6px rgba(255,68,68,0.4); }
 .pill-dot.li    { background: #0a66c2; box-shadow: 0 0 6px rgba(10,102,194,0.4); }
 .pill-dot.gmail { background: #ea4335; box-shadow: 0 0 6px rgba(234,67,53,0.4); }
+.pill-dot.ig    { background: #e1306c; box-shadow: 0 0 6px rgba(225,48,108,0.4); }
 
 .pill-icon {
   flex-shrink: 0;
@@ -270,6 +275,7 @@ body {
 .pill.active { border-color: rgba(74,222,128,0.15); }
 .pill.active .pill-dot.yt    { background: #ff4444; }
 .pill.active .pill-dot.li    { background: #0a66c2; }
+.pill.active .pill-dot.ig    { background: #e1306c; }
 .pill.active .pill-icon { color: #8888a0; }
 
 /* Inactive pill */
@@ -578,6 +584,7 @@ body {
 }
 
 .yt-color    { color: #ff4444; }
+.ig-color    { color: #e1306c; }
 .li-color    { color: #0a66c2; }
 .gmail-color { color: #ea4335; }
 
@@ -589,11 +596,10 @@ body {
   letter-spacing: 0.6px;
 }
 
-.stat-sep {
-  width: 1px;
-  height: 30px;
-  background: #151530;
-  flex-shrink: 0;
+.stats-actions {
+  display: flex;
+  justify-content: center;
+  padding: 0 16px 6px;
 }
 
 .reset-btn {

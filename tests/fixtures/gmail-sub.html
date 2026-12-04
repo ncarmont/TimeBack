@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Manage subscriptions - Gmail</title></head>
+<body>
+<!-- Minimal copy of Gmail's "Manage subscriptions" DOM used by gmail.js. -->
+<table aria-label="subscriptions"><tbody>
+  <tr data-row-id="news@example.com"><td class="l5H9Ne">Example News</td><td><div data-email="news@example.com"><button class="UQAa1c" type="button">Unsubscribe</button></div></td></tr>
+  <tr data-row-id="deals@example.org"><td class="l5H9Ne">Example Deals</td><td><div data-email="deals@example.org"><button class="UQAa1c" type="button">Unsubscribe</button></div></td></tr>
+</tbody></table>
+<script>
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('button.UQAa1c');
+    if (!button) return;
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'alertdialog');
+    const ok = document.createElement('button');
+    ok.setAttribute('data-mdc-dialog-action', 'ok');
+    ok.textContent = 'Unsubscribe';
+    ok.addEventListener('click', () => setTimeout(() => dialog.remove(), 100));
+    dialog.appendChild(ok);
+    document.body.appendChild(dialog);
+  });
+</script>
+</body></html>

@@ -1,56 +1,67 @@
-// popup.js — unified controller for all TimeBack features
+// popup.js — unified controller for all TimeBack features.
+// Settings live in chrome.storage.sync; content scripts pick up changes via
+// storage.onChanged, so the popup never needs to message web pages directly.
+
+'use strict';
 
 // Time saved estimates in hours/week per feature
-const TIME_MAP = { blockShorts: 3.5, blockHomeFeed: 2.5, blockFeedPosts: 1.5 };
+const TIME_MAP = { blockShorts: 3.5, blockReels: 3, blockHomeFeed: 2.5, blockFeedPosts: 1.5 };
+const ALL_SITES = { origins: ['<all_urls>'] };
+const KEY_PATTERN = /^[\x21-\x7e]{20,200}$/; // printable ASCII, no spaces
 
 // ── DOM refs ────────────────────────────────────────────────────────────────
 
-const masterEl       = document.getElementById('master');
-const heroTime       = document.getElementById('hero-time');
-const heroUnit       = document.getElementById('hero-unit');
-const heroFill       = document.getElementById('hero-fill');
-const heroAnnual     = document.getElementById('hero-annual');
-const heroDaysYear   = document.getElementById('hero-days-year');
-const heroDaysLife   = document.getElementById('hero-days-life');
-const pillShorts     = document.getElementById('pill-shorts');
-const pillHome       = document.getElementById('pill-home');
-const pillLi         = document.getElementById('pill-li');
-const pillGmail      = document.getElementById('pill-gmail');
-const gmailTime      = document.getElementById('gmail-time');
-const shortsCount    = document.getElementById('shorts-count');
-const videosCount    = document.getElementById('videos-count');
-const liCount        = document.getElementById('li-count');
-const unsubCount     = document.getElementById('unsub-count');
-const resetBtn       = document.getElementById('reset-btn');
-const gmailActiveBar = document.getElementById('gmail-active-bar');
-const gmailActiveText= document.getElementById('gmail-active-text');
-const gmailPauseBtn  = document.getElementById('gmail-pause-btn');
-const gmailPauseLabel= document.getElementById('gmail-pause-label');
-const gmailPauseIcon = document.getElementById('gmail-pause-icon');
-const gmailFocusBtn  = document.getElementById('gmail-focus-btn');
-const openRouterInput = document.getElementById('openrouter-key');
-const openRouterSaveBtn = document.getElementById('save-openrouter-key');
-const openRouterClearBtn = document.getElementById('clear-openrouter-key');
-const openRouterStatus = document.getElementById('openrouter-status');
-const openRouterBadge = document.getElementById('openrouter-badge');
-const openRouterModel = document.getElementById('openrouter-model');
-const openRouterSessionSpend = document.getElementById('openrouter-session-spend');
-const openRouterDaySpend = document.getElementById('openrouter-day-spend');
-const openRouterCallCount = document.getElementById('openrouter-call-count');
+const $ = id => document.getElementById(id);
+const masterEl = $('master');
+const heroTime = $('hero-time');
+const heroUnit = $('hero-unit');
+const heroFill = $('hero-fill');
+const heroAnnual = $('hero-annual');
+const heroDaysYear = $('hero-days-year');
+const heroDaysLife = $('hero-days-life');
+const pillShorts = $('pill-shorts');
+const pillReels = $('pill-reels');
+const pillHome = $('pill-home');
+const pillLi = $('pill-li');
+const pillGmail = $('pill-gmail');
+const gmailTime = $('gmail-time');
+const shortsCount = $('shorts-count');
+const reelsCount = $('reels-count');
+const videosCount = $('videos-count');
+const liCount = $('li-count');
+const unsubCount = $('unsub-count');
+const resetBtn = $('reset-btn');
+const gmailActiveBar = $('gmail-active-bar');
+const gmailActiveText = $('gmail-active-text');
+const gmailPauseBtn = $('gmail-pause-btn');
+const gmailPauseLabel = $('gmail-pause-label');
+const gmailPauseIcon = $('gmail-pause-icon');
+const gmailPlayIcon = $('gmail-play-icon');
+const gmailFocusBtn = $('gmail-focus-btn');
+const openRouterInput = $('openrouter-key');
+const openRouterSaveBtn = $('save-openrouter-key');
+const openRouterClearBtn = $('clear-openrouter-key');
+const openRouterStatus = $('openrouter-status');
+const openRouterBadge = $('openrouter-badge');
+const openRouterModel = $('openrouter-model');
+const openRouterSessionSpend = $('openrouter-session-spend');
+const openRouterDaySpend = $('openrouter-day-spend');
+const openRouterCallCount = $('openrouter-call-count');
 
 // ── State ───────────────────────────────────────────────────────────────────
 
-let ytSettings = { enabled: true, blockShorts: true, blockHomeFeed: true };
+let ytSettings = { enabled: true, blockShorts: true, blockReels: true, blockHomeFeed: true };
 let liSettings = { enabled: true, blockFeedPosts: true };
 let gmailResult = null;
-let hasOpenRouterKey = false;
+let aiReady = false;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
 function fmt(n) {
-  if (n >= 1_000_000) return (n / 1_000_000).toFixed(1) + 'M';
-  if (n >= 1_000)     return (n / 1_000).toFixed(1) + 'k';
-  return String(n);
+  const value = Number(n) || 0;
+  if (value >= 1_000_000) return (value / 1_000_000).toFixed(1) + 'M';
+  if (value >= 1_000) return (value / 1_000).toFixed(1) + 'k';
+  return String(value);
 }
 
 function fmtUsd(n) {
@@ -62,76 +73,57 @@ function fmtUsd(n) {
 
 function formatHoursForDisplay(hours) {
   const value = Number(hours || 0);
-  if (value >= 24) {
-    return {
-      value: (value / 24).toFixed(1),
-      unit: 'days',
-    };
-  }
-
-  return {
-    value: value.toFixed(1),
-    unit: 'hrs',
-  };
+  if (value >= 24) return { value: (value / 24).toFixed(1), unit: 'days' };
+  return { value: value.toFixed(1), unit: 'hrs' };
 }
+
+function boolOr(value, fallback) {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+function setStatus(message, kind = '') {
+  openRouterStatus.textContent = message;
+  openRouterStatus.classList.toggle('ready', kind === 'ready');
+  openRouterStatus.classList.toggle('error', kind === 'error');
+}
+
+// ── Rendering ────────────────────────────────────────────────────────────────
 
 function updateHero() {
   const on = ytSettings.enabled;
   let total = 0;
-  if (on && ytSettings.blockShorts)       total += TIME_MAP.blockShorts;
-  if (on && ytSettings.blockHomeFeed)     total += TIME_MAP.blockHomeFeed;
-  if (on && liSettings.blockFeedPosts)    total += TIME_MAP.blockFeedPosts;
+  if (on && ytSettings.blockShorts) total += TIME_MAP.blockShorts;
+  if (on && ytSettings.blockReels) total += TIME_MAP.blockReels;
+  if (on && ytSettings.blockHomeFeed) total += TIME_MAP.blockHomeFeed;
+  if (on && liSettings.blockFeedPosts) total += TIME_MAP.blockFeedPosts;
+  if (gmailResult) total += (Number(gmailResult.hrsPerYear) || 0) / 52;
 
-  // Add gmail time if we have results
-  if (gmailResult) {
-    total += gmailResult.hrsPerYear / 52;  // convert annual to weekly
-  }
-
-  const weeklyImpact = formatHoursForDisplay(total);
-  heroTime.textContent = weeklyImpact.value;
-  heroUnit.textContent = `${weeklyImpact.unit} / week saved`;
+  const weekly = formatHoursForDisplay(total);
+  heroTime.textContent = weekly.value;
+  heroUnit.textContent = `${weekly.unit} / week saved`;
 
   const hrsYear = total * 52;
-  const daysYear = (hrsYear / 24).toFixed(1);
-  const daysLifetime = ((hrsYear * 40) / 24).toFixed(0); // ~40 yr working life
-
-  heroDaysYear.textContent = daysYear;
-  heroDaysLife.textContent = daysLifetime;
+  heroDaysYear.textContent = (hrsYear / 24).toFixed(1);
+  heroDaysLife.textContent = ((hrsYear * 40) / 24).toFixed(0); // ~40 yr working life
   heroAnnual.textContent = 'Estimated from your current weekly savings';
+  heroFill.style.width = `${Math.min(100, (total / 12) * 100)}%`;
+}
 
-  // Fill bar: max ~10 hrs/week maps to 100%
-  const pct = Math.min(100, (total / 10) * 100);
-  heroFill.style.width = pct + '%';
+function renderPill(pill, isOn, masterOn) {
+  pill.classList.toggle('active', isOn);
+  pill.classList.toggle('off', !isOn);
+  pill.classList.toggle('disabled', !masterOn);
+  pill.setAttribute('aria-pressed', String(isOn));
+  pill.querySelector('.pill-state').textContent = isOn ? 'ON' : 'OFF';
 }
 
 function updatePills() {
   const on = ytSettings.enabled;
-
-  // Master toggle
   masterEl.checked = on;
-
-  // YouTube Shorts pill
-  const shortsOn = on && ytSettings.blockShorts;
-  pillShorts.classList.toggle('active', shortsOn);
-  pillShorts.classList.toggle('off', !shortsOn);
-  pillShorts.classList.toggle('disabled', !on);
-  pillShorts.querySelector('.pill-state').textContent = shortsOn ? 'ON' : 'OFF';
-
-  // YouTube Home Feed pill
-  const homeOn = on && ytSettings.blockHomeFeed;
-  pillHome.classList.toggle('active', homeOn);
-  pillHome.classList.toggle('off', !homeOn);
-  pillHome.classList.toggle('disabled', !on);
-  pillHome.querySelector('.pill-state').textContent = homeOn ? 'ON' : 'OFF';
-
-  // LinkedIn pill
-  const liOn = on && liSettings.blockFeedPosts;
-  pillLi.classList.toggle('active', liOn);
-  pillLi.classList.toggle('off', !liOn);
-  pillLi.classList.toggle('disabled', !on);
-  pillLi.querySelector('.pill-state').textContent = liOn ? 'ON' : 'OFF';
-
-  // Gmail pill — never disable, always clickable
+  renderPill(pillShorts, on && ytSettings.blockShorts, on);
+  renderPill(pillReels, on && ytSettings.blockReels, on);
+  renderPill(pillHome, on && ytSettings.blockHomeFeed, on);
+  renderPill(pillLi, on && liSettings.blockFeedPosts, on);
 }
 
 function updateAll() {
@@ -139,124 +131,92 @@ function updateAll() {
   updateHero();
 }
 
-function updateOpenRouterUi(ready, message = '') {
-  hasOpenRouterKey = ready;
-  openRouterBadge.textContent = ready ? 'Ready' : 'Key Required';
-  openRouterBadge.classList.toggle('ready', ready);
-  openRouterStatus.textContent = message || (
-    ready
-      ? 'Stored locally. Used only when a sender opens a page outside Gmail.'
-      : 'Required for pages outside Gmail.'
-  );
-  openRouterStatus.classList.toggle('ready', ready);
-  openRouterStatus.classList.remove('error');
-}
-
-function loadOpenRouterKeyState() {
-  chrome.storage.local.get(['openrouterApiKey'], (result) => {
-    const key = (result.openrouterApiKey || '').trim();
-    updateOpenRouterUi(Boolean(key));
-    openRouterInput.value = '';
-  });
-}
-
 function renderAiUsage(rawUsage) {
   const usage = rawUsage || {};
-  const sessionCap = Number(usage.sessionCap || 3);
-  const dayCap = Number(usage.dayCap || 3);
-  const sessionSpent = Number(usage.sessionSpent || 0);
-  const daySpent = Number(usage.daySpent || 0);
-  const totalCalls = Number(usage.callsToday || 0);
-  const lastModel = usage.lastModel || 'Not used yet';
+  const sessionCap = Number(usage.sessionCap) || 0.25;
+  const dayCap = Number(usage.dayCap) || 1;
+  const sessionSpent = Number(usage.sessionSpent) || 0;
+  const daySpent = Number(usage.daySpent) || 0;
 
-  openRouterModel.textContent = lastModel;
+  openRouterModel.textContent = usage.lastModel || 'Not used yet';
   openRouterSessionSpend.textContent = `${fmtUsd(sessionSpent)} / ${fmtUsd(sessionCap)}`;
   openRouterDaySpend.textContent = `${fmtUsd(daySpent)} / ${fmtUsd(dayCap)}`;
-  openRouterCallCount.textContent = fmt(totalCalls);
+  openRouterCallCount.textContent = fmt(usage.callsToday);
 
-  if (!hasOpenRouterKey) return;
-
-  if (sessionSpent >= sessionCap || daySpent >= dayCap) {
-    openRouterStatus.textContent = `AI spend cap reached. Session and day requests stop at ${fmtUsd(Math.min(sessionCap, dayCap))}.`;
-    openRouterStatus.classList.add('error');
-    openRouterStatus.classList.remove('ready');
-    return;
+  if (aiReady && (sessionSpent >= sessionCap || daySpent >= dayCap)) {
+    setStatus(`AI spend cap reached (${fmtUsd(sessionCap)} per session, ${fmtUsd(dayCap)} per day).`, 'error');
   }
+}
 
-  if (lastModel !== 'Not used yet') {
-    openRouterStatus.textContent = `Live spend tracking active. Caps: ${fmtUsd(sessionCap)} per session and ${fmtUsd(dayCap)} per day.`;
-    openRouterStatus.classList.add('ready');
-    openRouterStatus.classList.remove('error');
-    return;
-  }
+async function refreshAiState(message) {
+  const [{ openrouterApiKey }, granted] = await Promise.all([
+    chrome.storage.local.get('openrouterApiKey'),
+    chrome.permissions.contains(ALL_SITES),
+  ]);
+  const hasKey = typeof openrouterApiKey === 'string' && openrouterApiKey.length > 0;
+  aiReady = hasKey && granted;
 
-  openRouterStatus.textContent = `Caps armed: ${fmtUsd(sessionCap)} per session and ${fmtUsd(dayCap)} per day.`;
-  openRouterStatus.classList.add('ready');
-  openRouterStatus.classList.remove('error');
+  openRouterBadge.textContent = aiReady ? 'Ready' : hasKey ? 'Needs Access' : 'Optional';
+  openRouterBadge.classList.toggle('ready', aiReady);
+  openRouterInput.value = '';
+
+  if (message) return;
+  if (aiReady) setStatus('Key stored locally (never shared with web pages). Used only for pages Gmail opens.', 'ready');
+  else if (hasKey) setStatus('Key saved, but site access was not granted. Save the key again to grant access.', 'error');
+  else setStatus('Only needed for pages outside Gmail.');
 }
 
 // ── Persistence ─────────────────────────────────────────────────────────────
 
 function saveYT() {
   chrome.storage.sync.set({ settings: ytSettings });
-  // Notify all YouTube tabs
-  chrome.tabs.query({ url: 'https://www.youtube.com/*' }, (tabs) => {
-    tabs.forEach(tab => {
-      chrome.tabs.sendMessage(tab.id, { type: 'SETTINGS_UPDATED', settings: ytSettings }).catch(() => {});
-    });
-  });
 }
 
 function saveLI() {
   chrome.storage.sync.set({ liSettings });
-  // Notify all LinkedIn tabs
-  chrome.tabs.query({ url: 'https://www.linkedin.com/*' }, (tabs) => {
-    tabs.forEach(tab => {
-      chrome.tabs.sendMessage(tab.id, { type: 'LI_SETTINGS_UPDATED', settings: liSettings }).catch(() => {});
-    });
-  });
 }
 
-function loadStats() {
-  chrome.storage.local.get(['counts', 'liCounts', 'timebackResults', 'timebackAiUsage'], (result) => {
-    const yt = result.counts   || { shorts: 0, videos: 0 };
-    const li = result.liCounts || { posts: 0 };
-    shortsCount.textContent = fmt(yt.shorts);
-    videosCount.textContent = fmt(yt.videos);
-    liCount.textContent     = fmt(li.posts);
+async function loadStats() {
+  const result = await chrome.storage.local.get(['counts', 'igCounts', 'liCounts', 'timebackResults', 'timebackAiUsage']);
+  const yt = result.counts || {};
+  shortsCount.textContent = fmt(yt.shorts);
+  videosCount.textContent = fmt(yt.videos);
+  reelsCount.textContent = fmt(result.igCounts?.reels);
+  liCount.textContent = fmt(result.liCounts?.posts);
 
-    if (result.timebackResults) {
-      gmailResult = result.timebackResults;
-      unsubCount.textContent = fmt(gmailResult.completed);
-      if (gmailResult.hrsPerYear > 0) {
-        const weeklyGmailImpact = formatHoursForDisplay(gmailResult.hrsPerYear / 52);
-        gmailTime.textContent = `~${weeklyGmailImpact.value}${weeklyGmailImpact.unit === 'days' ? 'd' : 'h'}`;
-      }
-      updateHero();
+  if (result.timebackResults) {
+    gmailResult = result.timebackResults;
+    unsubCount.textContent = fmt(gmailResult.completed);
+    if (gmailResult.hrsPerYear > 0) {
+      const weekly = formatHoursForDisplay(gmailResult.hrsPerYear / 52);
+      gmailTime.textContent = `~${weekly.value}${weekly.unit === 'days' ? 'd' : 'h'}`;
     }
-
-    renderAiUsage(result.timebackAiUsage);
-  });
+    updateHero();
+  }
+  renderAiUsage(result.timebackAiUsage);
 }
 
 // ── Init ────────────────────────────────────────────────────────────────────
 
-chrome.storage.sync.get(['settings', 'liSettings'], (result) => {
-  if (result.settings)   ytSettings = { ...ytSettings, ...result.settings };
-  if (result.liSettings) liSettings = { ...liSettings, ...result.liSettings };
-  liSettings.enabled = ytSettings.enabled;
+chrome.storage.sync.get(['settings', 'liSettings']).then(async (result) => {
+  const s = result.settings || {};
+  const l = result.liSettings || {};
+  ytSettings = {
+    enabled: boolOr(s.enabled, true),
+    blockShorts: boolOr(s.blockShorts, true),
+    blockReels: boolOr(s.blockReels, true),
+    blockHomeFeed: boolOr(s.blockHomeFeed, true),
+  };
+  liSettings = { enabled: ytSettings.enabled, blockFeedPosts: boolOr(l.blockFeedPosts, true) };
   updateAll();
-  loadStats();
-  loadOpenRouterKeyState();
+  await refreshAiState();
+  await loadStats();
 });
 
-// Refresh stats periodically
-const statsInterval = setInterval(loadStats, 1200);
-window.addEventListener('unload', () => clearInterval(statsInterval));
+setInterval(() => { loadStats().catch(() => {}); }, 1200);
 
 // ── Events ──────────────────────────────────────────────────────────────────
 
-// Master toggle
 masterEl.addEventListener('change', () => {
   ytSettings.enabled = masterEl.checked;
   liSettings.enabled = masterEl.checked;
@@ -265,20 +225,14 @@ masterEl.addEventListener('change', () => {
   saveLI();
 });
 
-// Pill clicks toggle features
-pillShorts.addEventListener('click', () => {
-  if (!ytSettings.enabled) return;
-  ytSettings.blockShorts = !ytSettings.blockShorts;
-  updateAll();
-  saveYT();
-});
-
-pillHome.addEventListener('click', () => {
-  if (!ytSettings.enabled) return;
-  ytSettings.blockHomeFeed = !ytSettings.blockHomeFeed;
-  updateAll();
-  saveYT();
-});
+for (const [pill, key] of [[pillShorts, 'blockShorts'], [pillReels, 'blockReels'], [pillHome, 'blockHomeFeed']]) {
+  pill.addEventListener('click', () => {
+    if (!ytSettings.enabled) return;
+    ytSettings[key] = !ytSettings[key];
+    updateAll();
+    saveYT();
+  });
+}
 
 pillLi.addEventListener('click', () => {
   if (!ytSettings.enabled) return;
@@ -287,117 +241,100 @@ pillLi.addEventListener('click', () => {
   saveLI();
 });
 
-// Gmail — open via background so tab is tracked
 pillGmail.addEventListener('click', () => {
-  if (!hasOpenRouterKey) {
-    updateOpenRouterUi(false, 'Add your OpenRouter key before a sender opens an external unsubscribe page.');
-    openRouterStatus.classList.add('error');
-  }
-  chrome.runtime.sendMessage({ action: 'openGmailSub' });
+  chrome.runtime.sendMessage({ action: 'openGmailSub' }).catch(() => {});
 });
 
-// Pause / Resume
 let isPaused = false;
 gmailPauseBtn.addEventListener('click', () => {
-  if (isPaused) {
-    chrome.runtime.sendMessage({ action: 'resumeGmail' });
-  } else {
-    chrome.runtime.sendMessage({ action: 'pauseGmail' });
-  }
+  chrome.runtime.sendMessage({ action: isPaused ? 'resumeGmail' : 'pauseGmail' }).catch(() => {});
 });
 
-// Focus the gmail tab
 gmailFocusBtn.addEventListener('click', () => {
-  chrome.runtime.sendMessage({ action: 'focusGmailTab' });
+  chrome.runtime.sendMessage({ action: 'focusGmailTab' }).catch(() => {});
 });
 
-// Poll gmail tab status
-function pollGmailStatus() {
-  chrome.runtime.sendMessage({ action: 'getGmailTab' }, (resp) => {
-    if (chrome.runtime.lastError || !resp || resp.tabId == null) {
-      gmailActiveBar.style.display = 'none';
-      isPaused = false;
-      return;
-    }
-
-    const s = resp.status;
-    const hasStatusMessage = Boolean(s && (s.currentName || s.aiNeedsKey));
-    if (!s || (!s.processing && !s.paused && !hasStatusMessage)) {
-      gmailActiveBar.style.display = 'none';
-      isPaused = false;
-      return;
-    }
-
-    gmailActiveBar.style.display = 'flex';
-    isPaused = !!s.paused;
-
-    // Update pause button
-    if (isPaused) {
-      gmailActiveBar.classList.add('paused');
-      gmailPauseLabel.textContent = 'Resume';
-      gmailPauseIcon.innerHTML = '<polygon points="4,2 12,7 4,12" fill="currentColor"/>';
-    } else {
-      gmailActiveBar.classList.remove('paused');
-      gmailPauseLabel.textContent = 'Pause';
-      gmailPauseIcon.innerHTML = '<rect x="3" y="2" width="3" height="10" rx="1" fill="currentColor"/><rect x="8" y="2" width="3" height="10" rx="1" fill="currentColor"/>';
-    }
-
-    // Build status text
-    const tabTitle = resp.title || 'Gmail';
-    const shortTitle = tabTitle.length > 20 ? tabTitle.slice(0, 20) + '…' : tabTitle;
-    if (s.current != null && s.total) {
-      const name = s.currentName || '';
-      const prefix = isPaused ? 'Paused' : 'Running';
-      gmailActiveText.textContent = `${prefix}: ${s.current}/${s.total} — ${name}`;
-    } else if (s.aiNeedsKey) {
-      gmailActiveText.textContent = 'Waiting for OpenRouter key for off-site unsubscribe';
-    } else if (s.currentName) {
-      gmailActiveText.textContent = s.currentName;
-    } else {
-      gmailActiveText.textContent = isPaused ? `Paused on "${shortTitle}"` : `Running on "${shortTitle}"`;
-    }
-  });
-}
-
-const gmailPollInterval = setInterval(pollGmailStatus, 800);
-window.addEventListener('unload', () => clearInterval(gmailPollInterval));
-pollGmailStatus();
-
-openRouterSaveBtn.addEventListener('click', () => {
-  const key = openRouterInput.value.trim();
-  if (!key) {
-    updateOpenRouterUi(false, 'Paste an OpenRouter API key to enable AI page handling.');
-    openRouterStatus.classList.add('error');
+async function pollGmailStatus() {
+  let resp;
+  try {
+    resp = await chrome.runtime.sendMessage({ action: 'getGmailTab' });
+  } catch (_) {
+    resp = null;
+  }
+  const s = resp?.status;
+  const visible = Boolean(resp?.tabId != null && s && (s.processing || s.paused || s.currentName || s.aiNeedsKey));
+  gmailActiveBar.hidden = !visible;
+  if (!visible) {
+    isPaused = false;
     return;
   }
 
-  chrome.storage.local.set({ openrouterApiKey: key }, () => {
-    openRouterInput.value = '';
-    updateOpenRouterUi(true, 'OpenRouter key saved locally.');
-  });
+  isPaused = Boolean(s.paused);
+  gmailActiveBar.classList.toggle('paused', isPaused);
+  gmailPauseLabel.textContent = isPaused ? 'Resume' : 'Pause';
+  gmailPauseIcon.hidden = isPaused;
+  gmailPlayIcon.hidden = !isPaused;
+
+  const title = resp.title || 'Gmail';
+  const shortTitle = title.length > 20 ? `${title.slice(0, 20)}…` : title;
+  if (s.current != null && s.total) {
+    gmailActiveText.textContent = `${isPaused ? 'Paused' : 'Running'}: ${s.current}/${s.total} — ${s.currentName || ''}`;
+  } else if (s.currentName) {
+    gmailActiveText.textContent = s.currentName;
+  } else if (s.aiNeedsKey) {
+    gmailActiveText.textContent = 'Waiting for OpenRouter key for off-site unsubscribe';
+  } else {
+    gmailActiveText.textContent = isPaused ? `Paused on "${shortTitle}"` : `Running on "${shortTitle}"`;
+  }
+}
+
+setInterval(pollGmailStatus, 800);
+pollGmailStatus();
+
+openRouterSaveBtn.addEventListener('click', async () => {
+  const key = openRouterInput.value.trim();
+  if (!KEY_PATTERN.test(key)) {
+    setStatus('Paste a valid OpenRouter API key (it usually starts with "sk-or-").', 'error');
+    return;
+  }
+
+  // Ask for site access first, while this click still counts as a user gesture.
+  let granted = false;
+  try {
+    granted = await chrome.permissions.request(ALL_SITES);
+  } catch (_) {
+    granted = false;
+  }
+  if (!granted) {
+    setStatus('Site access is required to finish unsubscribes on other websites. Key not saved.', 'error');
+    return;
+  }
+
+  try {
+    // Make sure web pages can never read the key before storing it.
+    await chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' });
+  } catch (_) {
+    setStatus('This version of Chrome cannot store the key securely. Update Chrome and try again.', 'error');
+    return;
+  }
+
+  await chrome.storage.local.set({ openrouterApiKey: key });
+  openRouterInput.value = '';
+  setStatus('OpenRouter key saved locally.', 'ready');
+  await refreshAiState('saved');
 });
 
-openRouterClearBtn.addEventListener('click', () => {
-  chrome.storage.local.remove(['openrouterApiKey'], () => {
-    openRouterInput.value = '';
-    updateOpenRouterUi(false, 'OpenRouter key removed.');
-  });
+openRouterClearBtn.addEventListener('click', async () => {
+  await chrome.storage.local.remove('openrouterApiKey');
+  try {
+    await chrome.permissions.remove(ALL_SITES);
+  } catch (_) { /* already removed */ }
+  openRouterInput.value = '';
+  setStatus('OpenRouter key and site access removed.');
+  await refreshAiState('cleared');
 });
 
-// Reset stats
-resetBtn.addEventListener('click', () => {
-  chrome.storage.local.set({
-    counts: { shorts: 0, videos: 0 },
-    liCounts: { posts: 0 },
-  }, () => {
-    shortsCount.textContent = '0';
-    videosCount.textContent = '0';
-    liCount.textContent     = '0';
-  });
-  chrome.tabs.query({ url: ['https://www.youtube.com/*', 'https://www.linkedin.com/*'] }, (tabs) => {
-    tabs.forEach(tab => {
-      chrome.tabs.sendMessage(tab.id, { type: 'RESET_STATS' }).catch(() => {});
-      chrome.tabs.sendMessage(tab.id, { type: 'LI_RESET_STATS' }).catch(() => {});
-    });
-  });
+resetBtn.addEventListener('click', async () => {
+  await chrome.storage.local.set({ counts: { shorts: 0, videos: 0 }, igCounts: { reels: 0 }, liCounts: { posts: 0 } });
+  await loadStats();
 });

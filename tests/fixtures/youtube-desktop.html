@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>funny cats - YouTube</title></head>
+<body>
+<!-- Structure mirrors www.youtube.com (desktop) as observed on 2026-12-04. -->
+<ytd-app>
+  <ytd-guide-renderer>
+    <ytd-guide-section-renderer id="guide-main">
+      <ytd-guide-entry-renderer id="g-home"><a id="endpoint" href="/" title="Home"><svg><path d="m11.485 2.143-8 4.8-2 1.2a1 1 0 001.03 1"></path></svg>Home</a></ytd-guide-entry-renderer>
+      <ytd-guide-entry-renderer id="g-shorts"><a id="endpoint" title="Shorts"><svg><path d="m13.467 1.19-8 4.7a5 5 0 00-.255 8.46 5 5 0 00"></path></svg>Shorts</a></ytd-guide-entry-renderer>
+      <ytd-guide-entry-renderer id="g-subs"><a id="endpoint" href="/feed/subscriptions" title="Subscriptions">Subscriptions</a></ytd-guide-entry-renderer>
+    </ytd-guide-section-renderer>
+    <ytd-guide-section-renderer id="guide-you">
+      <ytd-guide-entry-renderer id="g-playlist"><a id="endpoint" href="/playlist?list=PL123" title="Shorts">Shorts</a></ytd-guide-entry-renderer>
+    </ytd-guide-section-renderer>
+  </ytd-guide-renderer>
+  <ytd-mini-guide-renderer>
+    <ytd-mini-guide-entry-renderer id="mg-home" aria-label="Home"><a id="endpoint" href="/" title="Home">Home</a></ytd-mini-guide-entry-renderer>
+    <ytd-mini-guide-entry-renderer id="mg-shorts" aria-label="ショート"><a id="endpoint" href="/shorts/" title="ショート">ショート</a></ytd-mini-guide-entry-renderer>
+  </ytd-mini-guide-renderer>
+
+  <ytd-search>
+    <yt-chip-cloud-renderer>
+      <yt-chip-cloud-chip-renderer id="chip-all">All</yt-chip-cloud-chip-renderer>
+      <yt-chip-cloud-chip-renderer id="chip-shorts-ja">ショート</yt-chip-cloud-chip-renderer>
+      <yt-chip-cloud-chip-renderer id="chip-videos">Videos</yt-chip-cloud-chip-renderer>
+    </yt-chip-cloud-renderer>
+    <ytd-search-filter-renderer id="filter-shorts"><a id="endpoint" href="/results?search_query=cats&amp;sp=EgIQCQ%253D%253D">Shorts</a></ytd-search-filter-renderer>
+    <ytd-search-filter-renderer id="filter-video"><a id="endpoint" href="/results?search_query=cats&amp;sp=EgIQAQ%253D%253D">Video</a></ytd-search-filter-renderer>
+
+    <ytd-section-list-renderer><div id="contents">
+      <ytd-item-section-renderer id="results"><div id="contents">
+        <ytd-video-renderer id="v-long-1"><a id="thumbnail" href="/watch?v=LONGvideo01">Long video one</a></ytd-video-renderer>
+        <grid-shelf-view-model id="shorts-shelf">
+          <yt-shelf-header-layout>Shorts</yt-shelf-header-layout>
+          <div class="ytGridShelfViewModelGridShelfRow">
+            <div class="ytGridShelfViewModelGridShelfItem"><ytm-shorts-lockup-view-model-v2><ytm-shorts-lockup-view-model class="shortsLockupViewModelHost"><a href="/shorts/SHORTaaaa01">Short one</a></ytm-shorts-lockup-view-model></ytm-shorts-lockup-view-model-v2></div>
+            <div class="ytGridShelfViewModelGridShelfItem"><ytm-shorts-lockup-view-model-v2><ytm-shorts-lockup-view-model class="shortsLockupViewModelHost"><a href="/shorts/SHORTaaaa02">Short two</a></ytm-shorts-lockup-view-model></ytm-shorts-lockup-view-model-v2></div>
+          </div>
+        </grid-shelf-view-model>
+        <ytd-video-renderer id="v-short-result"><a id="thumbnail" href="/shorts/SHORTaaaa03">A Short as a search result</a></ytd-video-renderer>
+        <ytd-video-renderer id="v-short-badge"><a id="thumbnail" href="/watch?v=BADGEvid001">Badged Short</a><ytd-thumbnail-overlay-time-status-renderer overlay-style="SHORTS">S</ytd-thumbnail-overlay-time-status-renderer></ytd-video-renderer>
+        <ytd-video-renderer id="v-long-hashtag"><a id="thumbnail" href="/watch?v=LONGvideo02">Long video that says #shorts in its title</a></ytd-video-renderer>
+        <grid-shelf-view-model id="mixed-shelf">
+          <div class="ytGridShelfViewModelGridShelfItem" id="mixed-long-item"><yt-lockup-view-model id="mixed-long"><a href="/watch?v=LONGvideo03">Long in a grid shelf</a></yt-lockup-view-model></div>
+          <div class="ytGridShelfViewModelGridShelfItem" id="mixed-short-item"><ytm-shorts-lockup-view-model class="shortsLockupViewModelHost" id="mixed-short"><a href="/shorts/SHORTaaaa04">Short in a mixed shelf</a></ytm-shorts-lockup-view-model></div>
+        </grid-shelf-view-model>
+      </div></ytd-item-section-renderer>
+    </div></ytd-section-list-renderer>
+  </ytd-search>
+
+  <ytd-rich-grid-renderer>
+    <ytd-rich-section-renderer id="rich-shorts-section"><ytd-rich-shelf-renderer is-shorts>
+      <ytd-rich-item-renderer><ytm-shorts-lockup-view-model class="shortsLockupViewModelHost"><a href="/shorts/SHORTaaaa05">Short</a></ytm-shorts-lockup-view-model></ytd-rich-item-renderer>
+    </ytd-rich-shelf-renderer></ytd-rich-section-renderer>
+    <ytd-rich-section-renderer id="rich-mixed-section"><ytd-rich-shelf-renderer is-shorts>
+      <ytd-rich-item-renderer id="rich-mixed-short"><ytm-shorts-lockup-view-model class="shortsLockupViewModelHost"><a href="/shorts/SHORTaaaa06">Short first</a></ytm-shorts-lockup-view-model></ytd-rich-item-renderer>
+      <ytd-rich-item-renderer id="rich-mixed-long"><ytd-rich-grid-media><a href="/watch?v=LONGvideo04">Long second</a></ytd-rich-grid-media></ytd-rich-item-renderer>
+    </ytd-rich-shelf-renderer></ytd-rich-section-renderer>
+    <ytd-rich-item-renderer id="rich-movie" is-slim-media><a href="/watch?v=MOVIEvid001">A movie (slim media)</a></ytd-rich-item-renderer>
+    <yt-rich-item-renderer id="yt-rich-short"><a href="/shorts/SHORTaaaa07">New-layout Short</a></yt-rich-item-renderer>
+    <yt-rich-item-renderer id="yt-rich-long"><a href="/watch?v=LONGvideo05">New-layout long video</a></yt-rich-item-renderer>
+  </ytd-rich-grid-renderer>
+
+  <div id="secondary">
+    <yt-lockup-view-model id="lockup-short"><a href="/shorts/SHORTaaaa08">Sidebar Short</a></yt-lockup-view-model>
+    <yt-lockup-view-model id="lockup-long"><a href="/watch?v=LONGvideo06">Sidebar long video</a></yt-lockup-view-model>
+    <ytd-reel-shelf-renderer id="reel-shelf"><a href="/shorts/SHORTaaaa09">Reel shelf</a></ytd-reel-shelf-renderer>
+  </div>
+
+  <div id="tabs">
+    <yt-tab-shape id="tab-videos" tab-title="Videos">Videos</yt-tab-shape>
+    <yt-tab-shape id="tab-shorts" tab-title="Shorts">Shorts</yt-tab-shape>
+  </div>
+
+  <ytd-comment-renderer id="comment">Watch my clip: <a id="comment-short-link" href="https://www.youtube.com/shorts/SHORTaaaa10">youtube.com/shorts/SHORTaaaa10</a></ytd-comment-renderer>
+  <ytd-video-renderer id="recycled"><a href="/shorts/SHORTaaaa11">Recycled element (starts as a Short)</a></ytd-video-renderer>
+</ytd-app>
+</body></html>

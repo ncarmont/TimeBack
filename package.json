@@ -1,0 +1,25 @@
+{
+  "name": "timeback",
+  "version": "2.1.0",
+  "private": true,
+  "description": "Chrome and Safari extensions that remove YouTube Shorts and Instagram Reels, plus feed and newsletter clean-up for Chrome.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ncarmont/TimeBack.git"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test --test-concurrency=1 tests/extension.test.js tests/live.test.js",
+    "test:live": "TIMEBACK_LIVE=1 node --test --test-concurrency=1 tests/live.test.js",
+    "sync": "node scripts/sync-shared.mjs",
+    "check": "node scripts/sync-shared.mjs --check",
+    "package:chrome": "bash scripts/build-chrome-zip.sh",
+    "xcode": "bash safari/build-xcode-project.sh"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

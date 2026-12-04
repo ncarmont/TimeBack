@@ -1,0 +1,48 @@
+* {
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
+    cursor: default;
+    box-sizing: border-box;
+}
+
+:root {
+    color-scheme: light dark;
+    --spacing: 16px;
+    --card: rgba(120, 120, 128, 0.12);
+    --muted: rgba(120, 120, 128, 1);
+}
+
+html { min-height: 100%; }
+
+body {
+    display: flex;
+    align-items: center;
+    flex-direction: column;
+    gap: var(--spacing);
+    margin: 0 auto;
+    padding: 32px 24px 40px;
+    max-width: 560px;
+    font: -apple-system-body;
+    font-family: -apple-system, system-ui, sans-serif;
+    text-align: center;
+}
+
+.icon { border-radius: 22px; }
+h1 { margin: 0; font-size: 1.8em; }
+h2 { margin: 0 0 8px; font-size: 1.15em; }
+.lead { margin: 0; }
+.card { width: 100%; padding: 16px 18px; border-radius: 16px; background: var(--card); text-align: left; }
+.card p { margin: 0 0 10px; }
+ol { margin: 0 0 10px; padding-left: 1.3em; }
+li { margin: 6px 0; line-height: 1.4; }
+.small { font-size: 0.85em; color: var(--muted); }
+.privacy { margin: 0; }
+button { font-size: 1em; }
+
+/* Visibility hooks driven by the template's Script.js: show('ios') / show('mac', enabled) */
+body:not(.platform-mac, .platform-ios) :is(.platform-mac, .platform-ios) { display: none; }
+body.platform-ios .platform-mac { display: none; }
+body.platform-mac .platform-ios { display: none; }
+body:not(.state-on, .state-off) :is(.state-on, .state-off) { display: none; }
+body.state-on :is(.state-off, .state-unknown) { display: none; }
+body.state-off :is(.state-on, .state-unknown) { display: none; }

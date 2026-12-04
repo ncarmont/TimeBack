@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Instagram</title>
+<style>article { display: block; min-height: 120px; margin: 8px 0; } video { display: block; width: 100px; height: 100px; }</style></head>
+<body>
+<!-- Structure mirrors www.instagram.com (desktop sidebar + mobile bottom bar) per 2026 research. -->
+<div id="root">
+  <div role="navigation" id="nav-desktop">
+    <div><span aria-describedby="t1"><div><a href="/" id="nav-home"><svg aria-label="Home"></svg>Home</a></div></span></div>
+    <div><span aria-describedby="t2"><div><a href="/explore/" id="nav-explore"><svg aria-label="Explore"></svg>Explore</a></div></span></div>
+    <div id="nav-reels-slot"><span aria-describedby="t3"><div><a href="/reels/" id="nav-reels"><svg aria-label="Reels"></svg>Reels</a></div></span></div>
+    <div><span aria-describedby="t4"><div><a href="/direct/inbox/" id="nav-dm">Messages</a></div></span></div>
+  </div>
+  <div id="nav-icon-only">
+    <div><a href="/">Home</a></div>
+    <div><a href="/explore/">Search</a></div>
+    <div id="nav-icon-slot"><div role="button" id="nav-icon-reels"><svg aria-label="Réels"><path d="M22.942 7.464c-.71-2.9-2.37-4"></path></svg></div></div>
+  </div>
+  <main role="main">
+    <div id="feed">
+      <article id="post-photo"><a href="/alice/p/PHOTOaaa01/">2h</a><p>A photo post</p></article>
+      <article id="post-reel"><a href="/bob/reel/REELaaaa01/">3h</a><a href="/reels/REELaaaa01/"><video id="reel-video" muted></video></a><p>A reel in the feed</p></article>
+      <article id="post-music"><a href="/carol/p/MUSICaaa01/">5h</a><a href="/reels/audio/1234567890/">Original audio</a><p>A photo with music</p></article>
+      <article id="post-viewer-link"><a href="/reels/REELaaaa02/"><video></video></a><p>Reel that only has a viewer link</p></article>
+      <article id="post-carousel"><a href="/dave/p/CAROUSEL01/">1d</a><video id="carousel-video"></video><p>Carousel with a video slide</p></article>
+    </div>
+  </main>
+  <div id="nav-mobile">
+    <div><a href="/" id="m-home">Home</a></div>
+    <div><a href="/explore/" id="m-explore">Search</a></div>
+    <div id="m-reels-slot"><a href="/reels/" id="m-reels"><svg aria-label="Reels"></svg></a></div>
+    <div><a href="/direct/inbox/" id="m-dm">Messages</a></div>
+    <div><a href="/alice/" id="m-profile">Profile</a></div>
+  </div>
+  <div id="story-sticker"><a href="/p/STORYreel1/" id="story-link"><svg aria-label="Reels"></svg>Watch full reel</a></div>
+</div>
+</body></html>
