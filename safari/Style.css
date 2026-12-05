@@ -1,0 +1,5 @@
+:root { color-scheme: light dark; font: -apple-system-body; }
+body { max-width: 28rem; margin: 0 auto; padding: 3rem 1.5rem; line-height: 1.5; }
+img { border-radius: 14px; }
+h1 { font: -apple-system-title1; font-weight: 700; }
+li { margin-block: .75rem; }

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "TimeBack",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Reclaim your time by blocking Shorts, feeds, and newsletter clutter from Chrome.",
   "minimum_chrome_version": "105",
   "permissions": ["storage", "tabs"],
@@ -32,7 +32,8 @@
   "content_scripts": [
     {
       "matches": ["https://www.youtube.com/*"],
-      "js": ["youtube.js"],
+      "css": ["shorts-only/shorts.css"],
+      "js": ["shorts-only/shorts.js", "youtube.js"],
       "run_at": "document_start"
     },
     {
