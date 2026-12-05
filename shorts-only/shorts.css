@@ -1,0 +1,12 @@
+html[data-timeback-shorts] :is(
+  [data-timeback-short], ytd-shorts, ytm-shorts,
+  ytd-reel-shelf-renderer, ytm-reel-shelf-renderer,
+  ytd-reel-item-renderer, ytm-reel-item-renderer,
+  ytd-rich-shelf-renderer[is-shorts]:not([is-shorts="false"]),
+  ytm-shorts-lockup-view-model, ytm-shorts-lockup-view-model-v2,
+  yt-shorts-lockup-view-model, yt-shorts-lockup-view-model-v2,
+  .shortsLockupViewModelHost, .shortsLockupViewModelHostV2,
+  yt-tab-shape[tab-title="Shorts" i], [pivot-identifier="FEshorts"]
+) {
+  display: none !important;
+}

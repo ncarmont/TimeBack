@@ -3,6 +3,10 @@
 TimeBack is a Chrome extension that runs in your browser. It does not include a
 bundled backend service or a bundled API key.
 
+## Standalone TimeBack Shorts
+
+The standalone Chrome and Safari package runs two local scripts on the three explicit HTTPS hosts youtube.com, www.youtube.com and m.youtube.com. It examines page elements and their link destinations to hide Shorts. It has no accounts, cookies API, storage, network requests, background worker or native messaging. YouTube still receives normal browser visits, including the home-page visit when a direct Shorts link opens. The following features apply to the full desktop Chrome extension.
+
 ## Data Stored By The Extension
 
 - Focus settings for YouTube and LinkedIn are stored with `chrome.storage.sync`.

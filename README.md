@@ -12,6 +12,16 @@ feed posts, and Gmail subscriptions.
 
 ![TimeBack Product Hunt hero](public/product-hunt/gallery-01-hero.png)
 
+## TimeBack Shorts for Safari and desktop Chrome
+
+To hide only YouTube Shorts, use the [standalone extension](shorts-only). It works on YouTube's desktop and mobile websites. It hides Shorts cards and shelves, handles new results as you scroll, and returns direct Shorts pages to YouTube Home. Regular video cards in mixed results stay visible. The standalone edition has no runtime dependencies, network calls, saved browsing data, Gmail tools or background service.
+
+- **Desktop Chrome:** Open `chrome://extensions`, turn on Developer mode, choose **Load unpacked**, and select the `shorts-only` folder. Reload YouTube. After updating the checkout, press the extension's reload button.
+- **Safari on iPhone, iPad or Mac:** Build the [Safari app](safari/README.md). On iPhone, turn it on in **Settings → Apps → Safari → Extensions** and allow access to YouTube. Open YouTube in Safari to use it.
+- **Chrome on iPhone:** Google limits extension installation to desktop Chrome. The Safari extension operates in Safari. [Google Chrome Web Store help](https://support.google.com/chrome_webstore/answer/1698338?hl=en)
+
+The full Chrome extension below has additional features and permissions. Its Shorts switch uses the same filter. [Browser regression tests](tests/README.md)
+
 ## Why It Exists
 
 Most focus tools ask you to block whole sites. TimeBack is narrower: it removes
